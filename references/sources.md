@@ -6,7 +6,7 @@ Contents: Which route · Chrome extension · Figma link · PDF · Pictures only
 
 | They give you | Route | What you get |
 |---|---|---|
-| A web address | `scripts/capture.mjs` (step 2 in `SKILL.md`) | Everything, at three screen sizes |
+| A web address | `scripts/capture.mjs` (step 2 in `SKILL.md`) | Everything, at three screen sizes, plus what changes at every breakpoint |
 | A web address that the script cannot open, or a page they are signed in to | Chrome extension | Everything except hover states and pictures; take screenshots yourself |
 | A Figma link | Figma connector, plus a PDF export for the checks | Exact values, fonts, images and icons |
 | A PDF, including one exported from Figma | `scripts/from_pdf.py` | Positions, sizes, colours, text. No hover states, and fonts are sometimes hidden |

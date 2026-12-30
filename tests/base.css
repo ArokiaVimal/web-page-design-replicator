@@ -1,0 +1,8 @@
+:root { --pad: 80px; --side: 40px }
+* { box-sizing: border-box } body { margin: 0; font: 16px/24px Arial, sans-serif; color: #222; background: #fff } h1, h2, h3, p { margin: 0 0 16px }
+.big { font-size: 70px; line-height: 76px }
+.top { display: flex; justify-content: space-between; padding: 16px var(--side); height: 64px } .menu { display: none }
+.band { padding: var(--pad) var(--side) } h2 { font-size: 40px; line-height: 48px }
+@media (max-width: 1023px) { :root { --pad: 60px } .links { display: none } .menu { display: block } }
+@media (max-width: 47.9375rem) { :root { --pad: 40px; --side: 20px } h2 { font-size: 28px; line-height: 34px } }
+@media (max-width: 599px) { .not-on-this-page { display: none } }

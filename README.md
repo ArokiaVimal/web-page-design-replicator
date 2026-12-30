@@ -12,7 +12,7 @@ You can show it the design in any of these ways:
 
 | Give Claude | How it reads it |
 |---|---|
-| **A website address** | Opens the page and measures it at desktop, tablet and phone size |
+| **A website address** | Opens the page, measures it, and finds every screen width where the layout changes |
 | **A page open in your Chrome** | Measures it through the Claude in Chrome extension. Useful when a site blocks automated visits or needs your login |
 | **A Figma link** | Reads the design through the Figma connector |
 | **A PDF**, such as a Figma export | Reads the positions, sizes, colours and text from the file |
@@ -22,6 +22,7 @@ You can show it the design in any of these ways:
 - Making a landing page based on one you like, for any company or product
 - Adding a new page that matches a website you already have
 - Getting the colours, fonts, spacing and buttons of a site as a ready-to-use style guide
+- Seeing how a site behaves on phones and tablets: what stacks, what hides and how text sizes change
 - Turning a Figma design or PDF into a working web page
 - Launching campaign pages without waiting for a designer or developer
 
@@ -80,8 +81,9 @@ Claude does not make up quotes, numbers or prices. Anything missing is marked `T
 | File | What it is |
 |---|---|
 | The finished page | HTML and CSS that work on desktop, tablet and phone |
-| `style-guide.html` | Every colour, text style, button and card on one page |
+| `style-guide.html` | Every colour, text style, button and card on one page, with the sizes used at each screen width |
 | `DESIGN.md` | The measurements, and notes on what gives the site its look |
+| `RESPONSIVE.md` | Every width where the page changes, and what changes there |
 | `BLUEPRINT.md` | Every section of the original, with positions and sizes |
 | `content.json` | Every piece of text and every picture to replace |
 
@@ -90,9 +92,10 @@ These are saved in your project. This folder stays unchanged.
 ## How it works
 
 1. **Measure.** Reads the real values from the page, the Figma file or the PDF.
-2. **Plan.** Lists every section and every piece of content to replace.
-3. **Build.** Rebuilds each section in the same order with your content.
-4. **Check.** Compares the new page with the original and flags layout differences, and any text or pictures left over from it.
+2. **Resize.** For a web page, finds the widths where the layout changes and what changes at each one. This uses the copy already saved, so the site is not visited again.
+3. **Plan.** Lists every section and every piece of content to replace.
+4. **Build.** Rebuilds each section in the same order with your content, and changes at the same widths.
+5. **Check.** Compares the new page with the original at each screen size and flags layout differences, and any text or pictures left over from it.
 
 ## Good to know
 
@@ -102,7 +105,8 @@ These are saved in your project. This folder stays unchanged.
 - **Do not use it to pose as another company**, for example by copying its sign-in or payment page.
 - **Menus and pop-ups** are only measured if they are open when the page loads.
 - **Pages behind a login** open in a window where you sign in yourself. Your password is never requested or stored.
-- **Some sites block automated visits.** Claude will tell you when that happens.
+- **Some sites block automated visits.** Claude will tell you when that happens, stops asking, and never saves the block page as a measurement. If the desktop size was read first, the smaller sizes can still be worked out from the page's own CSS.
+- **Changes made by scripts**, such as a header that shrinks when you scroll, are not in the responsive report. Claude looks at those in a normal browser window.
 
 ## For maintainers
 
@@ -110,11 +114,14 @@ These are saved in your project. This folder stays unchanged.
 - `references/sources.md`: the ways a design can be supplied
 - `references/building.md`: detailed advice on building pages
 - `scripts/capture.mjs`, `scripts/extract.js`: measure a live page
+- `scripts/responsive.mjs`: finds the breakpoints and what changes at each one, from the saved copy
+- `scripts/chrome.mjs`, `scripts/load.mjs`, `scripts/responsive_kit.mjs`: shared parts
 - `scripts/from_browser.mjs`: measures a page in the user's own browser
 - `scripts/from_pdf.py`: measures a PDF
 - `scripts/build_kit.mjs`: makes the style files and style guide
 - `scripts/replicate.mjs`: makes the blueprint and checks a rebuilt page
-- `scripts/check_page.mjs`: checks colours, fonts and sizes
+- `scripts/check_page.mjs`: checks colours, fonts, sizes and breakpoints
+- `tests/`: run `node --test tests/*.test.mjs` after a change. It uses a small sample page on your own computer
 
 Keep this repo free of any one company's content. Finished pages and kits belong in the project they were made for.
 

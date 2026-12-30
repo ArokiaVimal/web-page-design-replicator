@@ -74,7 +74,13 @@ For a **different business**, keep the proportions and behaviour (height, sticky
 
 ## Phones
 
-The capture includes 390px. Compare these on `shots/390-full.jpg`: how columns stack, heading sizes, button width, the menu, and what the site hides. Touch targets should be at least 44px high.
+Start from `RESPONSIVE.md`, or "Responsive behaviour" in `DESIGN.md`. They list the widths where the site changes and what changes there.
+
+- **Use the site's breakpoints, and only those.** A page that changes at 960px on a site that changes at 1024px looks wrong on tablets.
+- **Copy the kind of change.** If the site jumps from 56px to 44px, use steps. If the text slides with the window, use the `clamp()` in `tokens.css`.
+- **Compare tables, menus and button rows one by one.** These are where sites differ most: a table may become cards or may scroll, and buttons may stay side by side or fill the width.
+- **Look at `shots/390-full.jpg` too, when there is one.** Check anything scripts change, such as the menu, in a normal browser window.
+- Touch targets should be at least 44px high, even when the site's own are smaller.
 
 ## What goes wrong
 
@@ -85,6 +91,7 @@ The capture includes 390px. Compare these on `shots/390-full.jpg`: how columns s
 | Heavier or lighter text | Wrong family or weight, or the font file did not load. The checker reports a fallback font |
 | Right colours but too loud | Strong colour on areas where the site uses white or a tint |
 | Fine on desktop, broken on phones | Fixed widths. The checker reports sideways scrolling |
+| Right on desktop and phone, wrong in between | Breakpoints were invented. The checker lists any the site does not have |
 
 ## A kit for a team
 

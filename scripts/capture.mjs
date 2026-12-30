@@ -4,11 +4,10 @@
 // --sign-in opens a visible window so the user can sign in; create the file it names to continue.
 // Needs Node 22+ and Chrome, Chromium, Edge or Brave (set CHROME_PATH if it is not found).
 // It identifies itself as headless Chrome and gives up if a site refuses it.
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openChrome, sleep } from './chrome.mjs';
 
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? null : args.splice(i, 2)[1]; };
 const flag = n => { const i = args.indexOf(n); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -16,28 +15,8 @@ const widths = (opt('--widths') || '1440,768,390').split(',').map(Number), wantF
 const scheme = opt('--scheme') || 'light';      // never inherit the computer's own dark mode
 const [out, ...urls] = args;
 if (!out || !urls.length) { console.error('usage: node capture.mjs <out-folder> <url> [more urls] [--widths 1440,768,390] [--fonts]'); process.exit(2); }
-if (typeof WebSocket === 'undefined') { console.error('This needs Node 22 or newer. Without it, use another route in references/sources.md.'); process.exit(3); }
-
-const bin = [process.env.CHROME_PATH,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-  '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => p && fs.existsSync(p));
-if (!bin) { console.error('No Chrome-type browser found. Set CHROME_PATH, or use another route in references/sources.md.'); process.exit(3); }
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const extractor = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'extract.js'), 'utf8');
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'style-kit-'));
-const chrome = spawn(bin, [...(signIn ? [] : ['--headless=new']), '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
-let ws; const done = async code => { try { ws && ws.close(); } catch {} chrome.kill(); await sleep(300); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch {} process.exit(code); };
-
-let port; for (let i = 0; i < 80 && !port; i++) { await sleep(150); try { port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {} }
-if (!port) { console.error('Chrome did not start.'); await done(3); }
-const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page');
-ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
-let id = 0; const wait = new Map(), on = [];
-ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { const w = wait.get(d.id); wait.delete(d.id); if (w) d.error ? w[1](new Error(d.error.message)) : w[0](d.result); } else on.forEach(f => f(d)); };
-const cdp = (method, params = {}, limit = 30000) => new Promise((ok, no) => { const n = ++id; wait.set(n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params })); setTimeout(() => { if (wait.delete(n)) no(new Error(method + ' timed out')); }, limit); });
-const run = async (code, limit) => { const r = await cdp('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }, limit); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text); return r.result.value; };
+const { cdp, run, on, done } = await openChrome({ visible: signIn });
 
 let sheets = [], status = 0, fonts = new Map();
 on.push(d => {
@@ -51,7 +30,7 @@ await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-sche
 const shoot = async (file, clip) => { const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 78, captureBeyondViewport: !!clip, ...(clip ? { clip } : {}) }, 60000); fs.writeFileSync(file, Buffer.from(r.data, 'base64')); };
 const isLocal = u => !/^[a-z]+:\/\//i.test(u) && fs.existsSync(u);
 const slug = u => { const p = new URL(u); return ((p.hostname || 'local') + p.pathname).replace(/^www\./, '').replace(/\.html?$/, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(-60); };
-let ok = 0; const index = [];
+let ok = 0; const index = [], refused = new Set();
 if (signIn) {
   // The user signs in by hand in this window. The temporary profile, cookies included, is deleted at the end.
   fs.mkdirSync(out, { recursive: true }); const go = path.resolve(out, 'continue'); fs.rmSync(go, { force: true });
@@ -64,6 +43,7 @@ if (signIn) {
 
 for (let u of urls) {
   u = isLocal(u) ? pathToFileURL(path.resolve(u)).href : /^[a-z]+:\/\//i.test(u) ? u : 'https://' + u;
+  if (refused.has(new URL(u).host)) { console.log(`SKIPPED ${u}: this site has just refused a visit.`); continue; }
   const dir = path.join(out, slug(u)); fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
   const result = { url: u, status: 0, captured: new Date().toISOString(), scheme, views: {} };
   try {
@@ -72,6 +52,8 @@ for (let u of urls) {
       await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: mobile ? 844 : 900, deviceScaleFactor: 1, mobile });
       const nav = await cdp('Page.navigate', { url: u }, 45000); if (nav.errorText) throw new Error(nav.errorText);
       for (let i = 0; i < 60; i++) { await sleep(250); if (await run('document.readyState') === 'complete') break; }
+      // A refusal is an answer. Keep the sizes already measured, ask for nothing more, and never save the refusal as a measurement.
+      if (status >= 400 && Object.keys(result.views).length) { result.blocked = { from: w, status }; refused.add(new URL(u).host); console.log(`BLOCKED: the site answered ${status} at ${w}px, so ${widths.filter(x => !result.views[x]).join(' and ')}px were not measured. Run responsive.mjs on this capture to see the smaller sizes, or measure them in the user's own browser. Do not retry.`); break; }
       await sleep(1200);
       // Scroll once so lazy images and reveal animations finish, then go back to the top.
       await run(`(async()=>{const H=Math.min(document.documentElement.scrollHeight,30000);for(let y=0;y<H;y+=innerHeight*.8){scrollTo({top:y,behavior:'instant'});await new Promise(r=>setTimeout(r,130))}const late=Date.now()+4000;while(Date.now()<late&&[...document.images].some(i=>!i.complete))await new Promise(r=>setTimeout(r,150));scrollTo({top:0,behavior:'instant'});await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,4000))]);await new Promise(r=>setTimeout(r,500));let was='';for(let i=0;i<9;i++){const t=document.body.innerText;if(t===was)break;was=t;await new Promise(r=>setTimeout(r,450))}})()`, 60000);
@@ -109,7 +91,7 @@ for (let u of urls) {
       console.log(`${u}  ${w}px  status ${status || 'file'}  ${data.meta.elements} elements  ${data.layout.sections.length} sections`);
     }
     // Long pages are unreadable as one tall picture, so lay each one out in columns.
-    for (const w of widths) {
+    for (const w of widths.filter(x => result.views[x])) {
       const full = path.join(dir, 'shots', `${w}-full.jpg`), k = w > 1000 ? .5 : 1, W = w * k, H = Math.min(result.views[w].meta.pageHeight, 14000) * k, cols = Math.max(1, Math.min(w < 600 ? 7 : 4, Math.ceil(H / 1500))), h = Math.ceil(H / cols), tmp = path.join(dir, 'sheet.html');
       fs.writeFileSync(tmp, `<body style="margin:0;display:flex;gap:16px;background:#f0f">${Array.from({ length: cols }, (_, i) => `<div style="flex:none;width:${W}px;height:${h}px;background:url(shots/${w}-full.jpg) 0 ${-i * h}px no-repeat #fff"></div>`).join('')}<img src="shots/${w}-full.jpg" hidden>`);
       await cdp('Emulation.setDeviceMetricsOverride', { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false }); await cdp('Page.navigate', { url: pathToFileURL(path.resolve(tmp)).href }); await sleep(500);

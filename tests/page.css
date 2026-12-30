@@ -1,0 +1,6 @@
+.title { font-size: 56px; line-height: 62px }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px } .card { border: 1px solid #ddd; border-radius: 12px; padding: 24px; min-height: 120px }
+@media (width < 1024px) { .cards { grid-template-columns: repeat(2, 1fr) } }
+@media (max-width: 767px) { .cards { grid-template-columns: 1fr } .title { font-size: 32px; line-height: 38px } }
+.facts { width: 100% }
+@media (max-width: 767px) { .facts, .facts tbody, .facts tr, .facts td { display: block } .facts thead { display: none } }

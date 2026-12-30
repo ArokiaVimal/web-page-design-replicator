@@ -45,7 +45,22 @@ It takes about 30 seconds a page. For more than two pages, run separate commands
 - **A page behind a sign-in:** add `--sign-in` and run it in the background. A Chrome window opens, the user signs in there themselves, and once they say so, create the file the script names. Never ask for or type their password.
 - **A `CHECK NUMBERS` line** lists figures that may be counters caught mid-count. If you will use one as a fact, confirm it in the page source first.
 - **A `WARNING` line** means the page may be a block page, a sign-in page or empty. Look at the screenshots. If the site refuses automated visits, say so and offer to measure the page in the user's own Chrome (`references/sources.md`). Do not disguise the script to get around it.
+- **A `BLOCKED` line** means the site answered at the first size and refused a later one. The script stops there, keeps what it has, and saves nothing for the refused sizes. Do not run it again. The next step fills those sizes from the copy already saved.
 - **No Chrome for the script to start:** use the browser extension route in `references/sources.md`.
+
+### How the page responds to the screen
+
+Always run this next, on every captured page. A design is not only its desktop size.
+
+```bash
+node SKILL/scripts/responsive.mjs <work>/capture/<page> [<work>/capture/<page2> ...]
+```
+
+It opens the saved copy on this computer, without visiting the site. It reads the breakpoints from the page's own CSS, draws the page on both sides of each one, and records what stacks, hides, resizes or slides. `RESPONSIVE.md` is for reading, and `responsive.json` feeds the kit, the blueprint and the checks.
+
+- **A `CHECK` line** means the saved copy does not match the live measurement at desktop size. Do not trust the sizes it names.
+- **What it cannot see:** changes made by scripts, such as an open phone menu or a header that shrinks on scroll, and exact heights, because pictures are not loaded. Look at those in a normal browser window: load the page once, then resize it.
+- It needs `page.html` and `site.css`, so it works for the web address route only.
 
 Save captures, kits and pages in the user's project, never in this skill's folder. The skill is shared by people at different companies, so nothing about one site should stay in it.
 
@@ -59,10 +74,10 @@ node SKILL/scripts/build_kit.mjs <work>/capture <kit-folder> --name "Site name"
 
 This writes:
 
-- `tokens.css`: colours, fonts, type sizes for each screen, spacing, corners, shadows
+- `tokens.css`: colours, fonts, spacing, corners, shadows, and type sizes and spacing that change at the site's own breakpoints
 - `fonts.css`, `components.css`: font files, then real buttons, fields and cards with hover states
 - `style-guide.html`: everything drawn on one page, for the user
-- `DESIGN.md`: the numbers with evidence, and a table of every section on the site
+- `DESIGN.md`: the numbers with evidence, how the layout changes at each breakpoint, and a table of every section on the site
 - `reference/`: screenshots of each section
 - `kit.json`: used by the checker
 
@@ -74,7 +89,7 @@ The values are measured, but the **names are guesses** made from how often thing
 2. Look at a screenshot of `style-guide.html` next to them.
 3. Fix `tokens.css` where a role is wrong. Common cases: a chat widget or product picture supplied an "accent"; the main button on the hero is not the one used most; a campaign banner colour looks permanent; `eyebrow` picked up a caption.
 4. Rename colours to what they are for (`--surface-1` to `--cream`), and update `components.css` to match. If two captures of one page give different colours, the site rotates its artwork: keep one set. Delete tokens that came from artwork inside images or product mock-ups.
-5. Run `node SKILL/scripts/build_kit.mjs --refresh <kit-folder>` to redraw the style guide from your edited files. Building the kit again from scratch would overwrite your corrections.
+5. Run `node SKILL/scripts/build_kit.mjs --refresh <kit-folder>` to redraw the style guide from your edited files. Building the kit again from scratch would overwrite your corrections. To add responsive behaviour to a kit you have already corrected, run `node SKILL/scripts/build_kit.mjs --responsive <work>/capture <kit-folder>`.
 6. Replace the `TODO` under **Character** in `DESIGN.md` with 5 to 8 specific lines. Two sites can share a palette and still feel different, and this is where that is written down. Cover how much space sections get, where strong colour is allowed, how headings are aligned, image treatment, what repeats, and what the site never does. "Clean and modern" helps no one. "One red button per screen; everything else is black outline" does.
 
 If the user only wanted the style, show them `style-guide.html` and stop here.
@@ -96,7 +111,8 @@ Then:
 2. **Build section by section**, in the original's order, using the positions and sizes from the blueprint. Mark each one with its number: `<section data-from="3">`, header and footer included. Use normal flexible layout (grid and flex) that lands on those positions. Do not pin things with absolute coordinates, or the page breaks at other widths.
 3. **Write your own HTML and CSS.** Do not paste the original's code or link to its files. It is tangled with that site's scripts, and it is theirs.
 4. **Make visuals of the same weight.** Same size, shape, corner and position, different subject. Use the user's images and screenshots first. Otherwise draw finished product visuals in HTML or SVG. An empty box in place of a rich picture is the main reason a replica looks cheap.
-5. **Match behaviour too**: sticky header, tabs, carousels, accordions, hover effects and scroll effects that you can see in the capture.
+5. **Follow the site's breakpoints.** Use the widths in `RESPONSIVE.md` and make the same parts stack, hide or resize there. Do not add breakpoints of your own, and do not use sliding text sizes where the site uses steps.
+6. **Match behaviour too**: sticky header, tabs, carousels, accordions, hover effects and scroll effects that you can see in the capture.
 
 "What goes wrong", "Fonts" and "Phones" in `references/building.md` apply here as well.
 
@@ -106,7 +122,7 @@ Read `references/building.md` first. It covers planning, matching the layout, he
 
 1. Agree on the page's goal and get the facts: copy, offer, proof, links. Never invent quotes, customer names, numbers, prices or claims. Leave a visible `TODO` and list it at the end.
 2. Plan the sections. For each one, name the section on the real site whose layout it follows, by its number in `DESIGN.md`. This keeps a new page from drifting into a generic template.
-3. Build with `fonts.css`, `tokens.css` and `components.css`, copied next to the page, plus one small stylesheet for what only this page needs. Use variables, not typed-in values.
+3. Build with `fonts.css`, `tokens.css` and `components.css`, copied next to the page, plus one small stylesheet for what only this page needs. Use variables, not typed-in values. For smaller screens, read "Responsive behaviour" in `DESIGN.md` and change at the same widths as the site.
 4. If the project already has a framework or build system, build inside it and map the tokens to its conventions.
 
 ## 6. Check against the original
@@ -117,7 +133,7 @@ For a replica, compare the layout and look for leftovers:
 node SKILL/scripts/replicate.mjs check <work>/capture/<page> <page.html or url> --shots <work>/check
 ```
 
-It reports sections that are missing, too tall, misaligned or have the wrong number of columns, and any text or picture still from the original. Fix them until what remains is deliberate.
+It reports sections that are missing, too tall, misaligned or have the wrong number of columns at any size measured, and any text or picture still from the original. Fix them until what remains is deliberate.
 
 For every page, check the values. If you used the user's own brand colours or fonts, add those to `allow` first (see below).
 
@@ -125,7 +141,7 @@ For every page, check the values. If you used the user's own brand colours or fo
 node SKILL/scripts/check_page.mjs <kit-folder>/kit.json <page.html or url> --shots <work>/check
 ```
 
-It lists every colour, font, text size and corner that is not on the real site, plus sideways scrolling. Fix each one, or be ready to say why it stays. Then run it again. For a deliberate choice, such as a substitute font or a brand colour of their own, add it to `allow` in `kit.json` (`{"fonts": ["Figtree"], "colors": ["#0a5c4a"]}`) and mention it in the hand-over.
+It lists every colour, font, text size and corner that is not on the real site. When the kit has responsive behaviour, it opens the page on both sides of every breakpoint and also reports breakpoints the site does not have, headings that do not follow the site's sizes, and sideways scrolling. Fix each one, or be ready to say why it stays. Then run it again. For a deliberate choice, such as a substitute font or a brand colour of their own, add it to `allow` in `kit.json` (`{"fonts": ["Figtree"], "colors": ["#0a5c4a"]}`) and mention it in the hand-over.
 
 Passing is necessary but not enough. In trials, pages passed with a black logo on a dark band, headings in the wrong weight and missing spaces between words. Open `1440-top`, `1440-sheet` and `390-sheet` for your page and the same three for the original, and compare them in pairs. Look at logo and text legibility, heading weight, density, heading alignment, image weight, and how much strong colour there is. Fix what differs and look again.
 
